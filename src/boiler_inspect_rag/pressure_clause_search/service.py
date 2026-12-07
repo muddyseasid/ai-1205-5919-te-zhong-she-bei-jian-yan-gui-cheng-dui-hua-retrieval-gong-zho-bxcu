@@ -45,7 +45,7 @@ class PressureClauseSearchService:
         self._clause_vecs: dict[str, list[float]] = {}
         self._epoch_config_hash: str = self._supersede_service.epoch_config_hash
         self._epoch_revision: int = self._supersede_service.epoch_revision
-        self._query_cache: dict[tuple[str, str, str, tuple[str, ...], str | None], SearchResponse] = {}
+        self._query_cache: dict[tuple[str, str, str, tuple[str, ...], str | None, int], SearchResponse] = {}
         self._index_clauses(raw_clauses)
 
     def _coerce_clause(self, item: ClauseRecord | Mapping[str, Any]) -> ClauseRecord:
@@ -149,12 +149,15 @@ class PressureClauseSearchService:
 
         k = top_k if top_k is not None else self._default_top_k
         eq_type = turn_result.equipment_state.equipment_type
+        # top_k is part of the cache key so a small-k request can never truncate a later
+        # large-k request: cached entries and order must match a direct retrieval.
         cache_key = (
             self._epoch_config_hash,
             turn_result.rewritten_query,
             as_of_date,
             tuple(sorted(acl_decision.authorized_clause_ids)),
             eq_type,
+            k,
         )
         cached = self._query_cache.get(cache_key)
         if cached is not None:
